@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DIAYMA — Boutique en ligne IA & Livraison à domicile au Sénégal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased">
+  <div id="app"></div>
+
+  <script>
+    const state = {
+      view: "landing", // "landing" | "shop" | "dashboard"
+      dashTab: "orders", // "orders" | "ai" | "zones"
+      shop: {
+        name: "Teranga Style",
+        slug: "teranga-style",
+        whatsapp: "221771234567",
+        city: "Dakar & Keur Moussa"
+      },
+      products: [
+        {
+          id: "1",
+          title: "Boubou Bazin Riche Brodé",
+          category: "Mode",
+          priceFcfa: 35000,
+          description: "Tissu bazin riche avec broderies soignées, idéal pour cérémonies et sorties.",
+          whatsappPromo: "✨ *Boubou Bazin Riche Brodé* chez *Teranga Style* 🔥\n💰 Prix : *35 000 FCFA*\n🛵 Livraison à domicile rapide.\nCommande ici 👉 https://diayma.app/teranga-style",
+          image: "https://images.unsplash.com/photo-1594938298603-c8148c4dae35?auto=format&fit=crop&w=800&q=80"
+        },
+        {
+          id: "2",
+          title: "Baskets Urbaines Blanc & Sable",
+          category: "Chaussures",
+          priceFcfa: 22000,
+          description: "Confortables et légères pour tous les jours en ville ou en déplacement.",
+          whatsappPromo: "👟 *Baskets Urbaines Blanc & Sable*\nStyle propre et confortable !\n💰 Prix : *22 000 FCFA*\n🛵 Livraison à domicile disponible.",
+          image: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80"
+        },
+        {
+          id: "3",
+          title: "Sac Cabas en Cuir Marron",
+          category: "Accessoires",
+          priceFcfa: 18500,
+          description: "Format pratique avec intérieur spacieux pour le bureau ou les courses.",
+          whatsappPromo: "👜 *Sac Cabas en Cuir Marron*\nÉlégant et solide !\n💰 Prix : *18 500 FCFA*\n🛵 Livraison rapide à domicile.",
+          image: "https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=800&q=80"
+        },
+        {
+          id: "4",
+          title: "Eau de Parfum Boisée Ambrée 100ml",
+          category: "Beauté",
+          priceFcfa: 15000,
+          description: "Fragrance boisée et ambrée avec bonne tenue tout au long de la journée.",
+          whatsappPromo: "✨ *Eau de Parfum Boisée Ambrée (100ml)*\nTenue longue durée !\n💰 Prix : *15 000 FCFA*\n🛵 Livraison à domicile.",
+          image: "https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&w=800&q=80"
+        }
+      ],
+      zones: [
+        { id: "z1", label: "Plateau / Médina / Gueule Tapée", fee: 1500, delay: "1h30 - 3h" },
+        { id: "z2", label: "Almadies / Ngor / Yoff / Ouakam", fee: 2000, delay: "2h - 4h" },
+        { id: "z3", label: "Parcelles Assainies / Sacré-Cœur / Mermoz", fee: 1500, delay: "2h - 3h" },
+        { id: "z4", label: "Pikine / Guédiawaye / Keur Massar", fee: 2500, delay: "2h - 5h" },
+        { id: "z5", label: "Keur Moussa / Thiès / Rufisque / Mbour", fee: 3500, delay: "Même jour / 24h" }
+      ],
+      couriers: [
+        { id: "c1", name: "Moussa Diop (Tiak-Tiak)", phone: "221775551122" },
+        { id: "c2", name: "Ibrahima Fall", phone: "221784442233" }
+      ],
+      orders: [
+        {
+          id: "o1",
+          number: "CMD-5021",
+          customer: "Awa Ndiaye",
+          phone: "77 600 11 22",
+          zone: "Parcelles Assainies / Sacré-Cœur / Mermoz",
+          landmark: "Unité 14, près de la pharmacie, portail vert",
+          gps: "",
+          items: "1x Sac Cabas en Cuir Marron",
+          total: 20000,
+          payment: "Wave",
+          paid: true,
+          status: "Nouvelle"
+        },
+        {
+          id: "o2",
+          number: "CMD-5022",
+          customer: "Mamadou Ba",
+          phone: "78 320 44 10",
+          zone: "Keur Moussa / Thiès / Rufisque / Mbour",
+          landmark: "Près du marché central, maison bleue",
+          gps: "",
+          items: "1x Baskets Urbaines Blanc & Sable",
+          total: 25500,
+          payment: "À la livraison",
+          paid: false,
+          status: "En préparation"
+        }
+      ],
+      cart: {},
+      selectedCategory: "Tous",
+      search: "",
+      selectedZoneId: "z1",
+      customerName: "",
+      customerPhone: "",
+      landmark: "",
+      gpsLink: "",
+      paymentMethod: "Wave",
+      lastOrder: null,
+      chatOpen: false,
+      chatMessages: [
+        { role: "bot", text: "Salam ! Je suis l'assistant IA de Teranga Style. Pose-moi une question sur nos produits ou les frais de livraison." }
+      ],
+      aiTitleInput: "",
+      aiPriceInput: "15000",
+      aiCategoryInput: "Mode",
+      aiImageInput: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80",
+      newZoneLabel: "",
+      newZoneFee: "2000",
+      newZoneDelay: "2h - 4h"
+    };
+
+    const fmt = (n) => Number(n || 0).toLocaleString("fr-FR") + " FCFA";
+
+    function courierWaLink(order) {
+      const courier = state.couriers[0];
+      const cleanPhone = (courier?.phone || "221770000000").replace
