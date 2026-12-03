@@ -17,9 +17,9 @@
       shops: [
         {
           id: "shop-teranga",
-          owner_email: "contact@terangastyle.sn",
-          shop_name: "Teranga Style",
-          slug: "teranga-style",
+          owner_email: "contact@teranga.sn",
+          shop_name: "Téranga",
+          slug: "teranga",
           whatsapp_phone: "221771234567",
           courier_phone: "221775551122",
           city: "Dakar & Keur Moussa",
@@ -73,7 +73,7 @@
       newShopCity: "Dakar & Keur Moussa",
       aiTitle: "",
       aiPrice: "15000",
-      aiCat: "Mode",
+      aiCat: "Divers",
       aiImg: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=600&q=80",
       newZoneName: "",
       newZoneFee: "2000"
@@ -154,7 +154,7 @@
             <div class="mb-5 flex flex-wrap justify-between items-center gap-2">
               <div>
                 <h1 class="text-2xl font-extrabold text-emerald-950">${shop.shop_name}</h1>
-                <p class="text-xs text-slate-500">${shop.city} • Livraison à domicile</p>
+                <p class="text-xs text-slate-500">${shop.city} • Toutes marchandises • Livraison à domicile</p>
               </div>
               <button onclick="copyLink()" class="border bg-white rounded-xl px-3 py-1.5 text-xs font-bold text-slate-700">
                 🔗 Copier lien boutique
@@ -163,7 +163,7 @@
 
             <div class="grid gap-6 lg:grid-cols-3">
               <div class="lg:col-span-2 grid gap-4 sm:grid-cols-2 h-fit">
-                ${shop.products.length === 0 ? `<p class="text-sm text-slate-500 bg-white p-6 rounded-2xl border">Aucun produit dans cette boutique.</p>` : ""}
+                ${shop.products.length === 0 ? `<p class="text-sm text-slate-500 bg-white p-6 rounded-2xl border">Aucun article dans cette boutique.</p>` : ""}
                 ${shop.products.map(p => `
                   <div class="bg-white border rounded-2xl overflow-hidden flex flex-col justify-between">
                     <div>
@@ -228,7 +228,7 @@
                 </div>
                 <div class="flex flex-wrap gap-2">
                   <button onclick="state.dashTab='orders';render()" class="px-3.5 py-2 rounded-xl text-xs font-bold ${state.dashTab==='orders'?'bg-emerald-800 text-white':'border'}">Commandes (${shop.orders.length})</button>
-                  <button onclick="state.dashTab='products';render()" class="px-3.5 py-2 rounded-xl text-xs font-bold ${state.dashTab==='products'?'bg-emerald-800 text-white':'border'}">Produits (${shop.products.length})</button>
+                  <button onclick="state.dashTab='products';render()" class="px-3.5 py-2 rounded-xl text-xs font-bold ${state.dashTab==='products'?'bg-emerald-800 text-white':'border'}">Marchandises (${shop.products.length})</button>
                   <button onclick="state.dashTab='zones';render()" class="px-3.5 py-2 rounded-xl text-xs font-bold ${state.dashTab==='zones'?'bg-emerald-800 text-white':'border'}">Zones Livraison</button>
                   <button onclick="state.dashTab='settings';render()" class="px-3.5 py-2 rounded-xl text-xs font-bold ${state.dashTab==='settings'?'bg-emerald-800 text-white':'border'}">Boutiques & Réglages</button>
                 </div>
@@ -245,7 +245,7 @@
                       <span class="text-emerald-800">${fmt(o.total_fcfa)}</span>
                     </div>
                     <p class="text-xs text-slate-600 mt-1">📦 ${o.items_summary}</p>
-                    <p class="text-xs text-slate-600 mt-0.5">📍 ${o.zone_name} • Repère : ${o.landmark} • ${o.payment_method}</p>
+                    <p class="text-xs text-slate-600 mt-0.5">📍 ${o.zone_name} • Repère : ${o.landmark} •${o.payment_method}</p>
                     <div class="mt-3 pt-3 border-t flex flex-wrap justify-between items-center gap-2">
                       <select onchange="updateOrderStatus('${o.id}', this.value)" class="border rounded-xl px-3 py-1.5 text-xs font-bold">
                         ${["Nouvelle", "En préparation", "En livraison", "Livrée"].map(st => `<option ${o.status===st?'selected':''}>${st}</option>`).join("")}
@@ -262,19 +262,19 @@
             ${state.dashTab === "products" ? `
               <div class="grid gap-6 md:grid-cols-2">
                 <form onsubmit="addProduct(event)" class="bg-white border rounded-2xl p-5 space-y-3 h-fit">
-                  <h2 class="font-bold">Ajouter un produit</h2>
-                  <input required placeholder="Nom du produit" value="${state.aiTitle}" oninput="state.aiTitle=this.value" class="w-full border rounded-xl p-2.5 text-xs" />
+                  <h2 class="font-bold">Ajouter une marchandise</h2>
+                  <input required placeholder="Nom de l'article ou marchandise" value="${state.aiTitle}" oninput="state.aiTitle=this.value" class="w-full border rounded-xl p-2.5 text-xs" />
                   <input required type="number" placeholder="Prix FCFA" value="${state.aiPrice}" oninput="state.aiPrice=this.value" class="w-full border rounded-xl p-2.5 text-xs" />
-                  <input placeholder="Catégorie (Mode, Beauté...)" value="${state.aiCat}" oninput="state.aiCat=this.value" class="w-full border rounded-xl p-2.5 text-xs" />
+                  <input placeholder="Catégorie (Mode, Alimentation, Maison, Électronique...)" value="${state.aiCat}" oninput="state.aiCat=this.value" class="w-full border rounded-xl p-2.5 text-xs" />
                   <input placeholder="Lien photo (URL)" value="${state.aiImg}" oninput="state.aiImg=this.value" class="w-full border rounded-xl p-2.5 text-xs" />
-                  <button class="w-full bg-emerald-800 text-white font-bold py-2.5 rounded-xl text-xs">Enregistrer le produit</button>
+                  <button class="w-full bg-emerald-800 text-white font-bold py-2.5 rounded-xl text-xs">Enregistrer l'article</button>
                 </form>
                 <div class="space-y-3">
                   ${shop.products.map(p => `
                     <div class="bg-white border rounded-2xl p-4 flex justify-between items-center">
                       <div>
                         <p class="font-bold text-sm">${p.title}</p>
-                        <p class="text-xs text-emerald-800 font-bold">${fmt(p.price_fcfa)} • ${p.category}</p>
+                        <p class="text-xs text-emerald-800 font-bold">${fmt(p.price_fcfa)} •${p.category}</p>
                       </div>
                       <button onclick="deleteProduct('${p.id}')" class="text-xs text-red-600 font-bold">Supprimer</button>
                     </div>
@@ -302,7 +302,7 @@
                 <form onsubmit="createMerchant(event)" class="bg-white border rounded-2xl p-5 space-y-3">
                   <h2 class="font-bold">Créer une nouvelle boutique</h2>
                   <input required type="email" placeholder="Email du commerçant" value="${state.authEmail}" oninput="state.authEmail=this.value" class="w-full border rounded-xl p-2.5 text-xs" />
-                  <input required placeholder="Nom de la boutique (ex: Dakar Chic)" value="${state.newShopName}" oninput="state.newShopName=this.value" class="w-full border rounded-xl p-2.5 text-xs" />
+                  <input required placeholder="Nom de la boutique (ex: Téranga)" value="${state.newShopName}" oninput="state.newShopName=this.value" class="w-full border rounded-xl p-2.5 text-xs" />
                   <input required placeholder="WhatsApp boutique (ex: 221771234567)" value="${state.newShopPhone}" oninput="state.newShopPhone=this.value" class="w-full border rounded-xl p-2.5 text-xs" />
                   <input placeholder="Ville / Zone principale" value="${state.newShopCity}" oninput="state.newShopCity=this.value" class="w-full border rounded-xl p-2.5 text-xs" />
                   <button class="w-full bg-emerald-800 text-white font-bold py-2.5 rounded-xl text-xs">Créer et ouvrir la boutique</button>
@@ -378,7 +378,7 @@
       shop.products.unshift({
         id: "p-" + Date.now(),
         title: state.aiTitle.trim(),
-        category: state.aiCat.trim() || "Mode",
+        category: state.aiCat.trim() || "Divers",
         price_fcfa: Number(state.aiPrice) || 10000,
         description: `${state.aiTitle.trim()} disponible chez ${shop.shop_name}.`,
         image_url: state.aiImg.trim()
@@ -408,46 +408,3 @@
     window.submitOrder = (e) => {
       e.preventDefault();
       const shop = currentShop();
-      const sub = Object.entries(state.cart).reduce((s, [id, q]) => {
-        const p = shop.products.find(x => x.id === id);
-        return s + (p ? p.price_fcfa * q : 0);
-      }, 0);
-      if (!sub) return;
-      const z = shop.zones.find(x => x.id === state.zoneId) || { zone_name: "Dakar", fee_fcfa: 1500 };
-      const items = Object.entries(state.cart).map(([id, q]) => `${q}x ${shop.products.find(x => x.id === id)?.title || ""}`).join(", ");
-      shop.orders.unshift({
-        id: "o-" + Date.now(),
-        order_number: "CMD-" + Math.floor(1000 + Math.random() * 9000),
-        customer_name: state.clientName,
-        customer_phone: state.clientTel,
-        zone_name: z.zone_name,
-        landmark: state.repere,
-        gps_link: state.gpsLink,
-        items_summary: items,
-        total_fcfa: sub + z.fee_fcfa,
-        payment_method: state.payMethod,
-        is_paid: state.payMethod !== "À la livraison",
-        status: "Nouvelle"
-      });
-      state.cart = {};
-      state.clientName = "";
-      state.clientTel = "";
-      state.repere = "";
-      state.gpsLink = "";
-      saveDb(db);
-      alert("Commande enregistrée !");
-      render();
-    };
-    window.updateOrderStatus = (id, status) => {
-      const o = currentShop().orders.find(x => x.id === id);
-      if (o) {
-        o.status = status;
-        saveDb(db);
-      }
-      render();
-    };
-
-    render();
-  </script>
-</body>
-</html>
