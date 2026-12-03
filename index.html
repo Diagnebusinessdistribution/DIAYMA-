@@ -1,2 +1,514 @@
-https://pxterndnskgtcvnrigdw.supabase.co
-sb_publishable_uvDxMDTrRfWoPlVKp74vOw_rliK_GrQ
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DIAYMA — Plateforme Multi-Boutiques IA & Livraison Sénégal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased">
+  <div id="app"></div>
+
+  <script>
+    // Identifiants Supabase DIAYMA
+    const SUPABASE_URL = "https://pxterndnskgtcvnrigdw.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_uvDxMDTrRfWoPlVKp74vOw_rliK_GrQ";
+
+    const isConfigured = SUPABASE_URL.startsWith("https://") && (SUPABASE_ANON_KEY.startsWith("eyJ") || SUPABASE_ANON_KEY.startsWith("sb_publishable_"));
+    const sb = isConfigured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const requestedSlug = urlParams.get("shop");
+
+    const state = {
+      view: "shop", // "shop" | "dash"
+      dashTab: "orders", // "orders" | "products" | "zones" | "settings"
+      loading: false,
+      merchant: {
+        id: null,
+        owner_email: "contact@terangastyle.sn",
+        shop_name: "Teranga Style",
+        slug: requestedSlug || "teranga-style",
+        whatsapp_phone: "221771234567",
+        courier_phone: "221775551122",
+        city: "Dakar & Keur Moussa"
+      },
+      allMerchants: [],
+      products: [
+        { id: "d1", title: "Boubou Bazin Riche Brodé", category: "Mode", price_fcfa: 35000, description: "Bazin riche brodé pour cérémonies.", whatsapp_promo: "✨ Boubou Bazin Riche — 35 000 FCFA. Livraison rapide !", image_url: "https://images.unsplash.com/photo-1594938298603-c8148c4dae35?auto=format&fit=crop&w=600&q=80" },
+        { id: "d2", title: "Baskets Urbaines Blanc & Sable", category: "Chaussures", price_fcfa: 22000, description: "Confortables et légères au quotidien.", whatsapp_promo: "👟 Baskets Urbaines — 22 000 FCFA.", image_url: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=600&q=80" }
+      ],
+      zones: [
+        { id: "z1", zone_name: "Plateau / Médina", fee_fcfa: 1500 },
+        { id: "z2", zone_name: "Parcelles / Sacré-Cœur / Mermoz", fee_fcfa: 1500 },
+        { id: "z3", zone_name: "Almadies / Ngor / Yoff", fee_fcfa: 2000 },
+        { id: "z4", zone_name: "Pikine / Guédiawaye / Keur Massar", fee_fcfa: 2500 },
+        { id: "z5", zone_name: "Keur Moussa / Thiès / Rufisque", fee_fcfa: 3500 }
+      ],
+      orders: [],
+      cart: {},
+      zoneId: "",
+      clientName: "",
+      clientTel: "",
+      repere: "",
+      gpsLink: "",
+      payMethod: "Wave",
+      authEmail: "",
+      newShopName: "",
+      newShopPhone: "",
+      newShopCity: "Dakar & Keur Moussa",
+      aiTitle: "",
+      aiPrice: "15000",
+      aiCat: "Mode",
+      aiImg: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=600&q=80",
+      newZoneName: "",
+      newZoneFee: "2000"
+    };
+
+    const fmt = (n) => Number(n || 0).toLocaleString("fr-FR") + " FCFA";
+    const slugify = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+
+    async function initSupabase() {
+      if (!sb) {
+        state.zoneId = state.zones[0]?.id || "";
+        render();
+        return;
+      }
+      state.loading = true;
+      render();
+
+      const { data: shops, error } = await sb.from("merchants").select("*").order("created_at", { ascending: false });
+      if (error) console.error("Erreur Supabase:", error);
+      state.allMerchants = shops || [];
+
+      const savedEmail = localStorage.getItem("diayma_merchant_email");
+      let activeShop = null;
+
+      if (requestedSlug) {
+        activeShop = state.allMerchants.find(m => m.slug === requestedSlug);
+      } else if (savedEmail) {
+        activeShop = state.allMerchants.find(m => m.owner_email === savedEmail);
+      } else if (state.allMerchants.length > 0) {
+        activeShop = state.allMerchants[0];
+      }
+
+      if (activeShop) {
+        await loadShopData(activeShop);
+      } else {
+        state.zoneId = state.zones[0]?.id || "";
+      }
+
+      state.loading = false;
+      render();
+    }
+
+    async function loadShopData(shop) {
+      state.merchant = shop;
+      if (!sb || !shop.id) return;
+
+      const [pRes, zRes, oRes] = await Promise.all([
+        sb.from("products").select("*").eq("merchant_id", shop.id).order("created_at", { ascending: false }),
+        sb.from("delivery_zones").select("*").eq("merchant_id", shop.id),
+        sb.from("orders").select("*").eq("merchant_id", shop.id).order("created_at", { ascending: false })
+      ]);
+
+      state.products = pRes.data || [];
+      state.zones = zRes.data && zRes.data.length > 0 ? zRes.data : [];
+      state.orders = oRes.data || [];
+      state.zoneId = state.zones[0]?.id || "";
+    }
+
+    function waCourierUrl(o) {
+      const phone = (state.merchant.courier_phone || "221775551122").replace(/\D/g, "");
+      const msg = [
+        `🛵 *LIVRAISON - ${state.merchant.shop_name.toUpperCase()}*`,
+        `Commande : *#${o.order_number}*`,
+        `📦 Colis : ${o.items_summary}`,
+        `👤 Client : ${o.customer_name} (${o.customer_phone})`,
+        `📍 Zone : ${o.zone_name}`,
+        `🧭 Repère : ${o.landmark}`,
+        o.gps_link ? `🗺️ GPS : ${o.gps_link}` : "",
+        o.is_paid ? "✅ DÉJÀ PAYÉ EN LIGNE" : `💵 À ENCAISSER : ${fmt(o.total_fcfa)}`
+      ].filter(Boolean).join("\n");
+      return `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
+    }
+
+    function shareShopLink() {
+      const base = window.location.origin + window.location.pathname;
+      return `${base}?shop=${state.merchant.slug}`;
+    }
+
+    function render() {
+      const sub = Object.entries(state.cart).reduce((s, [id, q]) => {
+        const p = state.products.find(x => x.id === id);
+        return s + (p ? p.price_fcfa * q : 0);
+      }, 0);
+      const activeZone = state.zones.find(z => z.id === state.zoneId) || state.zones[0];
+      const fee = sub > 0 && activeZone ? activeZone.fee_fcfa : 0;
+
+      document.getElementById("app").innerHTML = `
+        <header class="bg-white border-b sticky top-0 z-30">
+          <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-2">
+            <div class="flex items-center gap-2">
+              <span class="bg-emerald-800 text-amber-300 font-extrabold px-2.5 py-1 rounded-xl">D</span>
+              <div>
+                <span class="font-extrabold text-emerald-950 text-lg">DIAYMA</span>
+                <span class="ml-2 text-[11px] px-2 py-0.5 rounded-full ${isConfigured ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'} font-bold">
+                  ${isConfigured ? 'Supabase Connecté' : 'Mode Démo'}
+                </span>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              ${state.allMerchants.length > 1 ? `
+                <select onchange="switchMerchant(this.value)" class="border rounded-xl px-2.5 py-1.5 text-xs font-semibold bg-slate-50">
+                  ${state.allMerchants.map(m => `<option value="${m.id}" ${m.id===state.merchant.id?'selected':''}>Boutique : ${m.shop_name}</option>`).join("")}
+                </select>
+              ` : ""}
+              <button onclick="state.view='shop';render()" class="px-3 py-1.5 rounded-xl text-xs font-bold ${state.view==='shop'?'bg-emerald-800 text-white':'border'}">Boutique</button>
+              <button onclick="state.view='dash';render()" class="px-3 py-1.5 rounded-xl text-xs font-bold ${state.view==='dash'?'bg-emerald-800 text-white':'border'}">Espace Commerçant</button>
+            </div>
+          </div>
+        </header>
+
+        ${state.loading ? `<p class="text-center py-12 text-sm text-slate-500">Connexion à Supabase DIAYMA...</p>` : ""}
+
+        ${!state.loading && state.view === "shop" ? `
+          <main class="max-w-6xl mx-auto p-4">
+            <div class="mb-5 flex flex-wrap justify-between items-center gap-2">
+              <div>
+                <h1 class="text-2xl font-extrabold text-emerald-950">${state.merchant.shop_name}</h1>
+                <p class="text-xs text-slate-500">${state.merchant.city} • Livraison à domicile</p>
+              </div>
+              <button onclick="copyLink()" class="border bg-white rounded-xl px-3 py-1.5 text-xs font-bold text-slate-700">
+                🔗 Copier lien boutique
+              </button>
+            </div>
+
+            ${!state.merchant.id ? `
+              <div class="mb-5 bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-wrap justify-between items-center gap-3">
+                <p class="text-xs text-amber-900 font-medium">👋 Aucune boutique enregistrée pour l'instant dans ta base Supabase. Crée ta première boutique pour sauvegarder tes produits et commandes !</p>
+                <button onclick="state.view='dash';state.dashTab='settings';render()" class="bg-emerald-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl">Créer ma boutique</button>
+              </div>
+            ` : ""}
+
+            <div class="grid gap-6 lg:grid-cols-3">
+              <div class="lg:col-span-2 grid gap-4 sm:grid-cols-2 h-fit">
+                ${state.products.length === 0 ? `<p class="text-sm text-slate-500 bg-white p-6 rounded-2xl border">Aucun produit dans cette boutique. Ajoutez-en depuis l'Espace Commerçant.</p>` : ""}
+                ${state.products.map(p => `
+                  <div class="bg-white border rounded-2xl overflow-hidden flex flex-col justify-between">
+                    <div>
+                      <img src="${p.image_url || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=600&q=80'}" class="h-44 w-full object-cover" />
+                      <div class="p-4">
+                        <span class="text-[11px] font-bold text-emerald-800">${p.category}</span>
+                        <h2 class="font-bold text-sm mt-0.5">${p.title}</h2>
+                        <p class="text-xs text-slate-500 mt-1">${p.description || ''}</p>
+                      </div>
+                    </div>
+                    <div class="p-3 border-t flex justify-between items-center">
+                      <span class="font-extrabold text-emerald-900 text-sm">${fmt(p.price_fcfa)}</span>
+                      <button onclick="addCart('${p.id}')" class="bg-emerald-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl">
+                        + Ajouter ${state.cart[p.id] ? '(' + state.cart[p.id] + ')' : ''}
+                      </button>
+                    </div>
+                  </div>
+                `).join("")}
+              </div>
+
+              <aside class="bg-white border rounded-2xl p-5 h-fit">
+                <h2 class="font-bold text-base">Commander & Livraison</h2>
+                <form onsubmit="submitOrder(event)" class="mt-3 space-y-3">
+                  <div>
+                    <label class="text-xs font-semibold text-slate-700">Quartier / Zone</label>
+                    <select onchange="state.zoneId=this.value;render()" class="mt-1 w-full border rounded-xl p-2 text-xs">
+                      ${state.zones.map(zn => `<option value="${zn.id}" ${zn.id===state.zoneId?'selected':''}>${zn.zone_name} (+${fmt(zn.fee_fcfa)})</option>`).join("")}
+                    </select>
+                  </div>
+                  <input required placeholder="Votre nom complet" value="${state.clientName}" oninput="state.clientName=this.value" class="w-full border rounded-xl p-2.5 text-xs" />
+                  <input required placeholder="Téléphone (ex: 77 123 45 67)" value="${state.clientTel}" oninput="state.clientTel=this.value" class="w-full border rounded-xl p-2.5 text-xs" />
+                  <input required placeholder="Point de repère (ex: près de la pharmacie)" value="${state.repere}" oninput="state.repere=this.value" class="w-full border rounded-xl p-2.5 text-xs" />
+                  <button type="button" onclick="getGps()" class="text-xs font-bold text-emerald-800 hover:underline">
+                    ${state.gpsLink ? "📍 Position GPS enregistrée ✓" : "📍 Ajouter ma position GPS"}
+                  </button>
+                  <select onchange="state.payMethod=this.value" class="w-full border rounded-xl p-2.5 text-xs">
+                    <option>Wave</option>
+                    <option>Orange Money</option>
+                    <option>Free Money</option>
+                    <option>À la livraison</option>
+                  </select>
+                  <div class="border-t pt-2.5 text-xs space-y-1">
+                    <div class="flex justify-between"><span>Articles</span><span>${fmt(sub)}</span></div>
+                    <div class="flex justify-between"><span>Livraison</span><span>${fmt(fee)}</span></div>
+                    <div class="flex justify-between font-extrabold text-sm"><span>Total</span><span>${fmt(sub + fee)}</span></div>
+                  </div>
+                  <button ${sub===0?'disabled':''} class="w-full bg-amber-600 text-white font-bold py-3 rounded-xl text-xs disabled:opacity-40">
+                    Valider la commande
+                  </button>
+                </form>
+              </aside>
+            </div>
+          </main>
+        ` : ""}
+
+        ${!state.loading && state.view === "dash" ? `
+          <main class="max-w-6xl mx-auto p-4 space-y-6">
+            <div class="bg-white border rounded-2xl p-5">
+              <div class="flex flex-wrap justify-between items-center gap-3">
+                <div>
+                  <p class="text-xs font-bold text-emerald-800 uppercase">Boutique active</p>
+                  <h1 class="text-xl font-extrabold">${state.merchant.shop_name}</h1>
+                  <p class="text-xs text-slate-500">Lien partageable : <span class="underline">${shareShopLink()}</span></p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button onclick="state.dashTab='orders';render()" class="px-3.5 py-2 rounded-xl text-xs font-bold ${state.dashTab==='orders'?'bg-emerald-800 text-white':'border'}">Commandes (${state.orders.length})</button>
+                  <button onclick="state.dashTab='products';render()" class="px-3.5 py-2 rounded-xl text-xs font-bold ${state.dashTab==='products'?'bg-emerald-800 text-white':'border'}">Produits (${state.products.length})</button>
+                  <button onclick="state.dashTab='zones';render()" class="px-3.5 py-2 rounded-xl text-xs font-bold ${state.dashTab==='zones'?'bg-emerald-800 text-white':'border'}">Zones Livraison</button>
+                  <button onclick="state.dashTab='settings';render()" class="px-3.5 py-2 rounded-xl text-xs font-bold ${state.dashTab==='settings'?'bg-emerald-800 text-white':'border'}">Créer / Changer Boutique</button>
+                </div>
+              </div>
+            </div>
+
+            ${state.dashTab === "orders" ? `
+              <div class="space-y-3">
+                ${state.orders.length === 0 ? `<p class="bg-white border rounded-2xl p-6 text-sm text-slate-500">Aucune commande enregistrée pour cette boutique.</p>` : ""}
+                ${state.orders.map(o => `
+                  <div class="bg-white border rounded-2xl p-4">
+                    <div class="flex flex-wrap justify-between font-bold text-sm">
+                      <span>#${o.order_number} — ${o.customer_name} (${o.customer_phone})</span>
+                      <span class="text-emerald-800">${fmt(o.total_fcfa)}</span>
+                    </div>
+                    <p class="text-xs text-slate-600 mt-1">📦 ${o.items_summary}</p>
+                    <p class="text-xs text-slate-600 mt-0.5">📍 ${o.zone_name} • Repère : ${o.landmark} • ${o.payment_method}</p>
+                    <div class="mt-3 pt-3 border-t flex flex-wrap justify-between items-center gap-2">
+                      <select onchange="updateOrderStatus('${o.id}', this.value)" class="border rounded-xl px-3 py-1.5 text-xs font-bold">
+                        ${["Nouvelle", "En préparation", "En livraison", "Livrée"].map(st => `<option ${o.status===st?'selected':''}>${st}</option>`).join("")}
+                      </select>
+                      <a href="${waCourierUrl(o)}" target="_blank" class="bg-emerald-800 text-white text-xs font-bold px-4 py-2 rounded-xl">
+                        🛵 Envoyer au livreur WhatsApp
+                      </a>
+                    </div>
+                  </div>
+                `).join("")}
+              </div>
+            ` : ""}
+
+            ${state.dashTab === "products" ? `
+              <div class="grid gap-6 md:grid-cols-2">
+                <form onsubmit="addProduct(event)" class="bg-white border rounded-2xl p-5 space-y-3 h-fit">
+                  <h2 class="font-bold">Ajouter un produit (Sauvegarde Supabase)</h2>
+                  ${!state.merchant.id ? `<p class="text-xs text-amber-700 bg-amber-50 p-2.5 rounded-xl">Crée d'abord ta boutique dans l'onglet « Créer / Changer Boutique » pour sauvegarder en base.</p>` : ""}
+                  <input required placeholder="Nom du produit" value="${state.aiTitle}" oninput="state.aiTitle=this.value" class="w-full border rounded-xl p-2.5 text-xs" />
+                  <input required type="number" placeholder="Prix FCFA" value="${state.aiPrice}" oninput="state.aiPrice=this.value" class="w-full border rounded-xl p-2.5 text-xs" />
+                  <input placeholder="Catégorie (Mode, Beauté...)" value="${state.aiCat}" oninput="state.aiCat=this.value" class="w-full border rounded-xl p-2.5 text-xs" />
+                  <input placeholder="Lien photo (URL)" value="${state.aiImg}" oninput="state.aiImg=this.value" class="w-full border rounded-xl p-2.5 text-xs" />
+                  <button class="w-full bg-emerald-800 text-white font-bold py-2.5 rounded-xl text-xs">Enregistrer le produit</button>
+                </form>
+                <div class="space-y-3">
+                  ${state.products.map(p => `
+                    <div class="bg-white border rounded-2xl p-4 flex justify-between items-center">
+                      <div>
+                        <p class="font-bold text-sm">${p.title}</p>
+                        <p class="text-xs text-emerald-800 font-bold">${fmt(p.price_fcfa)} • ${p.category}</p>
+                      </div>
+                      <button onclick="deleteProduct('${p.id}')" class="text-xs text-red-600 font-bold">Supprimer</button>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            ` : ""}
+
+            ${state.dashTab === "zones" ? `
+              <div class="bg-white border rounded-2xl p-5">
+                <h2 class="font-bold mb-3">Zones de livraison de ${state.merchant.shop_name}</h2>
+                <form onsubmit="addZone(event)" class="flex flex-wrap gap-2 mb-4">
+                  <input required placeholder="Ex: Keur Moussa Centre" value="${state.newZoneName}" oninput="state.newZoneName=this.value" class="border rounded-xl px-3 py-2 text-xs flex-1" />
+                  <input required type="number" placeholder="Tarif FCFA" value="${state.newZoneFee}" oninput="state.newZoneFee=this.value" class="border rounded-xl px-3 py-2 text-xs w-32" />
+                  <button class="bg-emerald-800 text-white font-bold px-4 py-2 rounded-xl text-xs">+ Ajouter zone</button>
+                </form>
+                <div class="divide-y">
+                  ${state.zones.map(z => `<div class="py-2.5 flex justify-between text-xs"><span>${z.zone_name}</span><span class="font-bold">${fmt(z.fee_fcfa)}</span></div>`).join("")}
+                </div>
+              </div>
+            ` : ""}
+
+            ${state.dashTab === "settings" ? `
+              <div class="grid gap-6 md:grid-cols-2">
+                <form onsubmit="createOrLoadMerchant(event)" class="bg-white border rounded-2xl p-5 space-y-3">
+                  <h2 class="font-bold">Créer ou ouvrir une boutique commerçant</h2>
+                  <p class="text-xs text-slate-500">Chaque commerçant obtient son propre catalogue, ses zones et son lien boutique unique.</p>
+                  <input required type="email" placeholder="Email du commerçant" value="${state.authEmail}" oninput="state.authEmail=this.value" class="w-full border rounded-xl p-2.5 text-xs" />
+                  <input required placeholder="Nom de la boutique (ex: Dakar Chic)" value="${state.newShopName}" oninput="state.newShopName=this.value" class="w-full border rounded-xl p-2.5 text-xs" />
+                  <input required placeholder="WhatsApp boutique (ex: 221771234567)" value="${state.newShopPhone}" oninput="state.newShopPhone=this.value" class="w-full border rounded-xl p-2.5 text-xs" />
+                  <input placeholder="Ville / Zone principale" value="${state.newShopCity}" oninput="state.newShopCity=this.value" class="w-full border rounded-xl p-2.5 text-xs" />
+                  <button class="w-full bg-emerald-800 text-white font-bold py-2.5 rounded-xl text-xs">Créer et ouvrir la boutique</button>
+                </form>
+
+                <div class="bg-white border rounded-2xl p-5 space-y-3">
+                  <h2 class="font-bold">Paramètres de la boutique actuelle</h2>
+                  <label class="block text-xs font-semibold">Téléphone WhatsApp du livreur Tiak-Tiak</label>
+                  <input value="${state.merchant.courier_phone || ''}" onchange="updateCourierPhone(this.value)" class="w-full border rounded-xl p-2.5 text-xs" />
+                  <p class="text-xs text-slate-500">Lien direct à partager sur WhatsApp / TikTok :</p>
+                  <input readonly value="${shareShopLink()}" class="w-full bg-slate-50 border rounded-xl p-2.5 text-xs" />
+                </div>
+              </div>
+            ` : ""}
+          </main>
+        ` : ""}
+      `;
+    }
+
+    window.copyLink = () => {
+      navigator.clipboard.writeText(shareShopLink());
+      alert("Lien de la boutique copié : " + shareShopLink());
+    };
+    window.addCart = (id) => { state.cart[id] = (state.cart[id] || 0) + 1; render(); };
+    window.getGps = () => {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(pos => {
+        state.gpsLink = `https://maps.google.com/?q=${pos.coords.latitude},${pos.coords.longitude}`;
+        render();
+      });
+    };
+    window.switchMerchant = async (id) => {
+      const found = state.allMerchants.find(m => m.id === id);
+      if (found) {
+        await loadShopData(found);
+        render();
+      }
+    };
+
+    window.createOrLoadMerchant = async (e) => {
+      e.preventDefault();
+      if (!sb) return;
+      const slug = slugify(state.newShopName) + "-" + Math.floor(10 + Math.random() * 89);
+      const { data, error } = await sb.from("merchants").upsert({
+        owner_email: state.authEmail.trim().toLowerCase(),
+        shop_name: state.newShopName.trim(),
+        slug,
+        whatsapp_phone: state.newShopPhone.trim(),
+        city: state.newShopCity.trim()
+      }, { onConflict: "owner_email" }).select().single();
+
+      if (error) return alert("Erreur : " + error.message);
+
+      await sb.from("delivery_zones").insert([
+        { merchant_id: data.id, zone_name: "Dakar Centre / Plateau", fee_fcfa: 1500 },
+        { merchant_id: data.id, zone_name: "Keur Moussa / Thiès", fee_fcfa: 3000 }
+      ]);
+
+      localStorage.setItem("diayma_merchant_email", data.owner_email);
+      state.allMerchants.unshift(data);
+      await loadShopData(data);
+      state.dashTab = "products";
+      render();
+    };
+
+    window.updateCourierPhone = async (phone) => {
+      state.merchant.courier_phone = phone;
+      if (sb && state.merchant.id) {
+        await sb.from("merchants").update({ courier_phone: phone }).eq("id", state.merchant.id);
+      }
+    };
+
+    window.addProduct = async (e) => {
+      e.preventDefault();
+      const payload = {
+        merchant_id: state.merchant.id,
+        title: state.aiTitle.trim(),
+        category: state.aiCat.trim() || "Mode",
+        price_fcfa: Number(state.aiPrice) || 10000,
+        description: `${state.aiTitle.trim()} disponible chez ${state.merchant.shop_name} avec livraison à domicile.`,
+        whatsapp_promo: `✨ *${state.aiTitle.trim()}* — ${fmt(state.aiPrice)}\nCommande ici 👉 ${shareShopLink()}`,
+        image_url: state.aiImg.trim()
+      };
+
+      if (sb && state.merchant.id) {
+        const { data, error } = await sb.from("products").insert(payload).select().single();
+        if (error) return alert("Erreur ajout produit : " + error.message);
+        if (data) state.products.unshift(data);
+      } else {
+        state.products.unshift({ id: String(Date.now()), ...payload });
+      }
+      state.aiTitle = "";
+      render();
+    };
+
+    window.deleteProduct = async (id) => {
+      if (sb && state.merchant.id) await sb.from("products").delete().eq("id", id);
+      state.products = state.products.filter(p => p.id !== id);
+      render();
+    };
+
+    window.addZone = async (e) => {
+      e.preventDefault();
+      const payload = {
+        merchant_id: state.merchant.id,
+        zone_name: state.newZoneName.trim(),
+        fee_fcfa: Number(state.newZoneFee) || 1500
+      };
+      if (sb && state.merchant.id) {
+        const { data, error } = await sb.from("delivery_zones").insert(payload).select().single();
+        if (error) return alert("Erreur ajout zone : " + error.message);
+        if (data) state.zones.push(data);
+      } else {
+        state.zones.push({ id: String(Date.now()), ...payload });
+      }
+      if (!state.zoneId) state.zoneId = state.zones[0]?.id || "";
+      state.newZoneName = "";
+      render();
+    };
+
+    window.submitOrder = async (e) => {
+      e.preventDefault();
+      const sub = Object.entries(state.cart).reduce((s, [id, q]) => {
+        const p = state.products.find(x => x.id === id);
+        return s + (p ? p.price_fcfa * q : 0);
+      }, 0);
+      if (!sub) return;
+      const z = state.zones.find(x => x.id === state.zoneId) || { zone_name: "Dakar", fee_fcfa: 1500 };
+      const items = Object.entries(state.cart).map(([id, q]) => `${q}x ${state.products.find(x => x.id === id)?.title || ""}`).join(", ");
+
+      const payload = {
+        merchant_id: state.merchant.id,
+        order_number: "CMD-" + Math.floor(1000 + Math.random() * 9000),
+        customer_name: state.clientName,
+        customer_phone: state.clientTel,
+        zone_name: z.zone_name,
+        landmark: state.repere,
+        gps_link: state.gpsLink,
+        items_summary: items,
+        total_fcfa: sub + z.fee_fcfa,
+        payment_method: state.payMethod,
+        is_paid: state.payMethod !== "À la livraison",
+        status: "Nouvelle"
+      };
+
+      if (sb && state.merchant.id) {
+        const { data, error } = await sb.from("orders").insert(payload).select().single();
+        if (error) return alert("Erreur commande : " + error.message);
+        if (data) state.orders.unshift(data);
+      } else {
+        state.orders.unshift({ id: String(Date.now()), ...payload });
+      }
+
+      state.cart = {};
+      state.clientName = "";
+      state.clientTel = "";
+      state.repere = "";
+      state.gpsLink = "";
+      alert("Commande enregistrée !");
+      render();
+    };
+
+    window.updateOrderStatus = async (id, status) => {
+      if (sb && state.merchant.id) await sb.from("orders").update({ status }).eq("id", id);
+      const o = state.orders.find(x => x.id === id);
+      if (o) o.status = status;
+      render();
+    };
+
+    initSupabase();
+  </script>
+</body>
+</html>
